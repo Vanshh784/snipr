@@ -9,6 +9,8 @@
 ## 1. Tech Stack & Build Commands
 
 - **Core Framework:** Electron v34.2.0 + `electron-vite` v3.1.0 + TypeScript 5.7.3
+- **GitHub Repository:** [https://github.com/Vanshh784/snipr](https://github.com/Vanshh784/snipr)
+- **Production Releases:** [https://github.com/Vanshh784/snipr/releases/tag/v1.0.0](https://github.com/Vanshh784/snipr/releases/tag/v1.0.0)
 - **Frontend:** React 19 + Vite 6.1.0 + Tailwind CSS 3.4.17 + Framer Motion 12.4.7 + Lucide React + `hls.js`
 - **Companion Extension:** Chromium Manifest V3 Service Worker (`extension/`) for Chrome, Edge, Brave, Arc
 - **Packaging:** `electron-builder` v25.1.8 (NSIS target for Windows x64, DMG/zip for macOS)
