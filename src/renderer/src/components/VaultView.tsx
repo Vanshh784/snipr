@@ -20,7 +20,8 @@ import {
   Clock,
   Sparkles,
   ExternalLink,
-  GripHorizontal
+  GripHorizontal,
+  Clapperboard
 } from 'lucide-react'
 import { VaultItem } from '../types'
 import { getAspectRatioBadgeClasses, AspectRatio } from '../../../shared/aspectRatio'
@@ -138,6 +139,31 @@ export const VaultView: React.FC<VaultViewProps> = ({ onRegrabUrl, onClose }) =>
     const updated = await window.api.removeVaultTag(itemId, tagToRemove)
     if (updated) {
       setItems((prev) => prev.map((item) => (item.id === itemId ? updated : item)))
+    }
+  }
+
+  const [convertingId, setConvertingId] = useState<string | null>(null)
+
+  const handleMakeNleReady = async (item: VaultItem) => {
+    if (!item.filePath) return
+    setConvertingId(item.id)
+    try {
+      const res = await window.api.makeNleReady(item.filePath)
+      if (res.success && res.filePath) {
+        setItems((prev) =>
+          prev.map((i) =>
+            i.id === item.id
+              ? {
+                  ...i,
+                  filePath: res.filePath!,
+                  tags: i.tags.includes('NLE Ready') ? i.tags : [...i.tags, 'NLE Ready']
+                }
+              : i
+          )
+        )
+      }
+    } catch (_) {} finally {
+      setConvertingId(null)
     }
   }
 
@@ -313,6 +339,11 @@ export const VaultView: React.FC<VaultViewProps> = ({ onRegrabUrl, onClose }) =>
 
                     {/* Aspect & Resolution Badges */}
                     <div className="absolute top-2 right-2 z-20 flex items-center gap-1">
+                      {item.tags.includes('NLE Ready') && (
+                        <span className="px-1.5 py-0.5 rounded backdrop-blur-md text-[9px] font-mono font-bold shadow-sm border bg-emerald-500/20 text-emerald-800 dark:text-emerald-300 border-emerald-500/40">
+                          NLE READY
+                        </span>
+                      )}
                       {item.aspectRatio && item.type !== 'transcript' && (
                         <span
                           className={`px-1.5 py-0.5 rounded backdrop-blur-md text-[10px] font-mono font-bold shadow-sm border ${getAspectRatioBadgeClasses(
@@ -562,6 +593,17 @@ export const VaultView: React.FC<VaultViewProps> = ({ onRegrabUrl, onClose }) =>
                             className="p-1.5 rounded-lg hover:bg-[#EFECE4] dark:hover:bg-slate-800 hover:text-[#C2410C] dark:hover:text-cyan-300 transition-colors"
                           >
                             <RotateCcw className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                        {hasVideoFile && !item.tags.includes('NLE Ready') && (
+                          <button
+                            type="button"
+                            onClick={() => handleMakeNleReady(item)}
+                            disabled={convertingId === item.id}
+                            title="Convert to NLE Ready (Premiere / AE H.264 CFR)"
+                            className="p-1.5 rounded-lg hover:bg-amber-500/15 dark:hover:bg-cyan-500/15 text-amber-700 dark:text-cyan-400 transition-colors"
+                          >
+                            <Clapperboard className={`w-3.5 h-3.5 ${convertingId === item.id ? 'animate-spin' : ''}`} />
                           </button>
                         )}
                       </div>

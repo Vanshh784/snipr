@@ -105,6 +105,7 @@ export interface IElectronAPI {
   fetchMetadata: (url: string, cookiesBrowser?: BrowserCookieType) => Promise<MediaMetadata>
   startDownload: (req: DownloadRequest) => Promise<void>
   cancelDownload: (itemId: string) => Promise<boolean>
+  makeNleReady: (filePath: string) => Promise<{ success: boolean; filePath?: string; error?: string }>
   onDownloadProgress: (callback: (prog: DownloadProgress) => void) => () => void
 
   // Transcript
@@ -267,6 +268,7 @@ const api: IElectronAPI = {
   fetchMetadata: (url, cookiesBrowser) => ipcRenderer.invoke('media:fetchMetadata', url, cookiesBrowser),
   startDownload: (req) => ipcRenderer.invoke('media:startDownload', req),
   cancelDownload: (itemId) => ipcRenderer.invoke('media:cancelDownload', itemId),
+  makeNleReady: (filePath) => ipcRenderer.invoke('media:makeNleReady', filePath),
   onDownloadProgress: (callback) => {
     const handler = (_: any, prog: DownloadProgress) => callback(prog)
     ipcRenderer.on('media:downloadProgress', handler)

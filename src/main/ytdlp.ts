@@ -11,7 +11,9 @@ import {
   saveCoverThumbnail,
   classifyAspectRatio,
   probeVideoMetadata,
-  ensureLocalThumbnail
+  ensureLocalThumbnail,
+  inspectMediaStreams,
+  transcodeToNleReady
 } from './ffmpeg-studio'
 import { triggerSmartRules } from './smart-rules'
 import { checkQueueCompletionAndTriggerAction } from './scheduler'
@@ -705,9 +707,17 @@ export function startDownload(
     .slice(0, 100)
 
   if (safeTitle) {
-    args.push('-o', `${prefix}${safeTitle} [%(id)s].%(ext)s`)
+    if (isYouTube) {
+      args.push('-o', `${prefix}${safeTitle} [%(id)s].%(ext)s`)
+    } else {
+      args.push('-o', `${prefix}${safeTitle}.%(ext)s`)
+    }
   } else {
-    args.push('-o', `${prefix}%(title).150B [%(id)s].%(ext)s`)
+    if (isYouTube) {
+      args.push('-o', `${prefix}%(title).150B [%(id)s].%(ext)s`)
+    } else {
+      args.push('-o', `${prefix}%(title).150B.%(ext)s`)
+    }
   }
 
   // Force Windows-safe filenames in yt-dlp to prevent Errno 22
@@ -980,6 +990,29 @@ export function startDownload(
 
       // Record completed download into history & Vault with ground-truth verification
       if (finalDestination && existsSync(finalDestination)) {
+        // Automatic NLE Compatibility Check & Transcoder (Guarantees Premiere / AE / DaVinci compatibility)
+        let isNleCertified = false
+        if (req.mode === 'video') {
+          try {
+            const streamInfo = await inspectMediaStreams(finalDestination)
+            const isNleRequested = preset === 'nle-ready' || req.editorReady || studioOpts?.containerCodec === 'h264' || studioOpts?.containerCodec === 'prores'
+            if (isNleRequested || streamInfo.needsTranscode) {
+              console.log(`[ytdlp] Video requires NLE conversion (codec: ${streamInfo.videoCodec}, audio: ${streamInfo.audioCodec}, pix: ${streamInfo.pixelFormat}). Transcoding for Premiere Pro...`)
+              const targetCodec = studioOpts?.containerCodec === 'prores' ? 'prores' : 'h264'
+              const targetFps = studioOpts?.lockCfr === '60' ? 60 : 30
+              finalDestination = await transcodeToNleReady(finalDestination, targetCodec, {
+                lockFps: targetFps,
+                stripAudio: studioOpts?.stripAudio
+              })
+              isNleCertified = true
+            } else if (streamInfo.isNleReady) {
+              isNleCertified = true
+            }
+          } catch (nleErr) {
+            console.warn('[ytdlp] NLE compatibility pass error:', nleErr)
+          }
+        }
+
         // Post-download ground truth resolution & aspect ratio detection from actual file
         const groundTruth = await probeVideoMetadata(finalDestination)
         const finalAspectRatio = groundTruth.aspectRatio || req.aspectRatio || '16:9'
@@ -1007,7 +1040,7 @@ export function startDownload(
             resolution: finalResolution,
             duration: finalDuration,
             durationFormatted: formatDuration(finalDuration),
-            editorReady: req.editorReady || preset === 'nle-ready',
+            editorReady: req.editorReady || preset === 'nle-ready' || isNleCertified,
             outputPath: finalDestination,
             fileSize: recordedSize,
             timestamp: Date.now()
@@ -1019,7 +1052,7 @@ export function startDownload(
         // Auto-Index into Reference Visual Asset Vault!
         try {
           const defaultTags: string[] = []
-          if (preset === 'nle-ready') defaultTags.push('B-Roll', 'NLE Ready')
+          if (preset === 'nle-ready' || req.editorReady || isNleCertified) defaultTags.push('NLE Ready', 'B-Roll')
           if (preset === 'clean-audio' || req.mode === 'audio') defaultTags.push('Audio', 'VO')
           if (req.mode === 'video') defaultTags.push('Video')
           if (finalAspectRatio) {

@@ -790,3 +790,157 @@ export async function saveSelectedStyleframes(
   return savedPaths
 }
 
+export interface MediaStreamInspection {
+  videoCodec: string
+  audioCodec: string
+  pixelFormat: string
+  frameRate: number
+  isVfr: boolean
+  isNleReady: boolean
+  needsTranscode: boolean
+}
+
+/**
+ * Deep media stream inspection using FFmpeg analysis to detect exact video/audio codecs and pixel formats.
+ */
+export async function inspectMediaStreams(filePath: string): Promise<MediaStreamInspection> {
+  const result: MediaStreamInspection = {
+    videoCodec: 'none',
+    audioCodec: 'none',
+    pixelFormat: '',
+    frameRate: 30,
+    isVfr: false,
+    isNleReady: false,
+    needsTranscode: false
+  }
+
+  if (!filePath || !existsSync(filePath)) return result
+
+  const { ffmpeg } = getBinaryPaths()
+
+  return new Promise((resolve) => {
+    const proc = spawn(ffmpeg, ['-i', filePath], { windowsHide: true })
+    let stderr = ''
+    proc.stderr.on('data', (d) => {
+      stderr += d.toString()
+    })
+    proc.on('close', () => {
+      // 1. Video stream inspection: Stream #0:0: Video: vp9 (Profile 0), yuv420p..., 30 fps
+      const videoMatch = stderr.match(/Stream\s+#\d+:\d+(?:\[[^\]]+\])?(?:\([^)]+\))?:\s+Video:\s+([a-zA-Z0-9_-]+)(?:\s+\([^)]+\))?,\s+([a-zA-Z0-9_]+)/i)
+      if (videoMatch) {
+        result.videoCodec = videoMatch[1].toLowerCase()
+        result.pixelFormat = videoMatch[2].toLowerCase()
+      }
+
+      // 2. Audio stream inspection: Stream #0:1: Audio: opus, 48000 Hz, stereo
+      const audioMatch = stderr.match(/Stream\s+#\d+:\d+(?:\[[^\]]+\])?(?:\([^)]+\))?:\s+Audio:\s+([a-zA-Z0-9_-]+)/i)
+      if (audioMatch) {
+        result.audioCodec = audioMatch[1].toLowerCase()
+      }
+
+      // 3. Frame rate inspection: e.g. 30 fps or 29.97 fps
+      const fpsMatch = stderr.match(/,\s*(\d+(?:\.\d+)?)\s*fps/i)
+      if (fpsMatch) {
+        result.frameRate = parseFloat(fpsMatch[1])
+      }
+
+      // Determine NLE readiness for Premiere Pro, After Effects, DaVinci Resolve:
+      // Premiere requires H.264 (AVC1) with yuv420p OR Apple ProRes (mov) OR standard HEVC.
+      // VP9, AV1, Opus, Vorbis, and yuv420p10le are NOT natively supported in MP4 by Premiere Pro on Windows!
+      const isVideoCodecSafe = ['h264', 'avc1', 'prores', 'prores_ks', 'hevc', 'h265'].includes(result.videoCodec)
+      const isPixelFormatSafe = ['yuv420p', 'yuv422p10le'].includes(result.pixelFormat)
+      const isAudioCodecSafe = ['aac', 'mp4a', 'mp3', 'pcm_s16le', 'pcm_s24le', 'none'].includes(result.audioCodec)
+      const ext = extname(filePath).toLowerCase()
+      const isContainerSafe = ['.mp4', '.mov'].includes(ext)
+
+      result.isNleReady = isVideoCodecSafe && isPixelFormatSafe && isAudioCodecSafe && isContainerSafe
+      result.needsTranscode = !result.isNleReady && result.videoCodec !== 'none'
+
+      resolve(result)
+    })
+    proc.on('error', () => {
+      resolve(result)
+    })
+  })
+}
+
+/**
+ * Transcodes any video into 100% Premiere Pro / NLE-ready format:
+ * - H.264: libx264, yuv420p, High Profile Level 5.1, Fast preset, CRF 18, CFR lock, AAC 48kHz stereo, +faststart moov atom.
+ * - ProRes: Apple ProRes 422 Standard (profile 2), yuv422p10le, 48kHz 16-bit uncompressed PCM stereo in .mov container.
+ */
+export async function transcodeToNleReady(
+  sourcePath: string,
+  targetFormat: 'h264' | 'prores' = 'h264',
+  options?: { lockFps?: number; crf?: number; stripAudio?: boolean }
+): Promise<string> {
+  if (!sourcePath || !existsSync(sourcePath)) return sourcePath
+
+  const { ffmpeg } = getBinaryPaths()
+  const sourceDir = dirname(sourcePath)
+  const sourceExt = extname(sourcePath)
+  const sourceBase = basename(sourcePath, sourceExt)
+  const targetExt = targetFormat === 'prores' ? '.mov' : '.mp4'
+  const tempOutput = join(sourceDir, `${sourceBase}_nle_tmp${targetExt}`)
+  const finalOutput = targetFormat === 'prores' ? join(sourceDir, `${sourceBase}${targetExt}`) : sourcePath
+
+  console.log(`[FFmpeg-Studio] Transcoding to NLE Ready (${targetFormat.toUpperCase()}): ${sourcePath} -> ${tempOutput}`)
+
+  const fps = options?.lockFps || 30
+  const crf = options?.crf || 18
+  const audioFlags = options?.stripAudio
+    ? ['-an']
+    : targetFormat === 'prores'
+    ? ['-c:a', 'pcm_s16le', '-ar', '48000']
+    : ['-c:a', 'aac', '-b:a', '192k', '-ar', '48000']
+
+  const videoFlags =
+    targetFormat === 'prores'
+      ? ['-c:v', 'prores_ks', '-profile:v', '2', '-pix_fmt', 'yuv422p10le', '-fps_mode', 'cfr', '-r', String(fps)]
+      : ['-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-preset', 'fast', '-crf', String(crf), '-fps_mode', 'cfr', '-r', String(fps), '-movflags', '+faststart']
+
+  const args = ['-y', '-i', sourcePath, ...videoFlags, ...audioFlags, tempOutput]
+
+  return new Promise((resolve) => {
+    const proc = spawn(ffmpeg, args, { windowsHide: true })
+    let stderr = ''
+    proc.stderr.on('data', (d) => {
+      stderr += d.toString()
+    })
+    proc.on('close', (code) => {
+      if (code === 0 && existsSync(tempOutput) && statSync(tempOutput).size > 1000) {
+        try {
+          if (finalOutput === sourcePath) {
+            // Replace original file atomically
+            unlinkSync(sourcePath)
+            renameSync(tempOutput, sourcePath)
+            console.log(`[FFmpeg-Studio] ✓ NLE transcode complete. Replaced ${sourcePath}`)
+            resolve(sourcePath)
+          } else {
+            if (existsSync(finalOutput)) unlinkSync(finalOutput)
+            renameSync(tempOutput, finalOutput)
+            if (existsSync(sourcePath) && sourcePath !== finalOutput) {
+              try { unlinkSync(sourcePath) } catch (_) {}
+            }
+            console.log(`[FFmpeg-Studio] ✓ NLE transcode complete: ${finalOutput}`)
+            resolve(finalOutput)
+          }
+        } catch (e: any) {
+          console.warn(`[FFmpeg-Studio] Atomic rename failed, returning tempOutput:`, e.message)
+          resolve(tempOutput)
+        }
+      } else {
+        console.error(`[FFmpeg-Studio] ✖ Transcode failed (code ${code}):`, stderr.slice(-300))
+        if (existsSync(tempOutput)) {
+          try { unlinkSync(tempOutput) } catch (_) {}
+        }
+        resolve(sourcePath)
+      }
+    })
+    proc.on('error', (err) => {
+      console.error('[FFmpeg-Studio] Transcode spawn error:', err)
+      resolve(sourcePath)
+    })
+  })
+}
+

@@ -5,6 +5,7 @@ import { exec } from 'child_process'
 import { SmartRule, SmartRuleTrigger, SmartRuleLogEntry } from '../shared/types'
 import { addVaultItem, loadVault, addTagToVaultItem, detectPlatform } from './vault'
 import { loadHistory } from './history'
+import { transcodeToNleReady } from './ffmpeg-studio'
 
 let mainWindowRef: BrowserWindow | null = null
 
@@ -173,6 +174,11 @@ export async function triggerSmartRules(
           if (context.targetFile.toLowerCase().endsWith('.zip')) {
             // PowerShell Expand-Archive built-in
             exec(`powershell -NoProfile -Command "Expand-Archive -LiteralPath '${context.targetFile}' -DestinationPath '${targetDir}' -Force"`, { windowsHide: true })
+          }
+        } else if (action.type === 'nle-transcode') {
+          if (context.targetFile && existsSync(context.targetFile)) {
+            const converted = await transcodeToNleReady(context.targetFile, 'h264', { lockFps: 30 })
+            context.targetFile = converted
           }
         } else if (action.type === 'tag-vault') {
           if (action.params?.tag && existsSync(context.targetFile)) {

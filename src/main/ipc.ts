@@ -1,7 +1,7 @@
 import { ipcMain, dialog, shell, clipboard, BrowserWindow, nativeImage, NativeImage } from 'electron'
 import { spawn } from 'child_process'
 import { writeFileSync, existsSync, readFileSync, statSync, mkdirSync, renameSync } from 'fs'
-import { join, basename, extname, dirname } from 'path'
+import { join, basename, extname, dirname, isAbsolute, resolve } from 'path'
 import {
   fetchMetadata,
   startDownload,
@@ -16,7 +16,7 @@ import {
   getCategoryDownloadDir,
   ensureAllCategoryDirs
 } from './settings'
-import { loadHistory, removeHistoryEntry, clearHistory } from './history'
+import { loadHistory, saveHistory, removeHistoryEntry, clearHistory } from './history'
 import {
   loadVault,
   saveVault,
@@ -32,7 +32,7 @@ import {
   deleteWhisperFiles,
   transcribeWithWhisper
 } from './whisper'
-import { grabFrameAtTime, getThumbnailsDir, resolveVideoStreamUrl, saveSelectedStyleframes, inspectImageFile } from './ffmpeg-studio'
+import { grabFrameAtTime, getThumbnailsDir, resolveVideoStreamUrl, saveSelectedStyleframes, inspectImageFile, transcodeToNleReady, inspectMediaStreams, probeVideoMetadata } from './ffmpeg-studio'
 import { addHistoryEntry } from './history'
 import { setupClipboardWatcher } from './tray'
 import { getAppIconPath, getExtensionPath } from './binaries'
@@ -362,12 +362,70 @@ export function registerIpcHandlers(mainWindow: BrowserWindow): void {
 
   // Native Drag and Drop to Premiere, AE, Figma, PureRef
   ipcMain.on('drag:start', (event, filePath: string, thumbnail?: string) => {
-    if (filePath && existsSync(filePath)) {
-      const dragIcon = resolveDragIcon(filePath, thumbnail)
+    if (!filePath) return
+    let target = cleanWindowsPath(filePath)
+    if (!isAbsolute(target)) {
+      target = resolve(target)
+    }
+    if (existsSync(target)) {
+      const dragIcon = resolveDragIcon(target, thumbnail)
       event.sender.startDrag({
-        file: filePath,
+        file: target,
         icon: dragIcon
       })
+    }
+  })
+
+  // 1-Click Convert to NLE Ready (Premiere / AE / DaVinci)
+  ipcMain.handle('media:makeNleReady', async (_, filePath: string) => {
+    if (!filePath) return { success: false, error: 'No file path provided' }
+    let target = cleanWindowsPath(filePath)
+    if (!isAbsolute(target)) target = resolve(target)
+    if (!existsSync(target)) return { success: false, error: 'File does not exist' }
+
+    try {
+      console.log(`[IPC] Converting ${target} to Premiere NLE Ready...`)
+      const convertedPath = await transcodeToNleReady(target, 'h264', { lockFps: 30 })
+      const meta = await probeVideoMetadata(convertedPath)
+
+      // Update Vault
+      const vault = loadVault()
+      let vaultUpdated = false
+      for (const item of vault) {
+        if (item.filePath === target || item.filePath === convertedPath) {
+          item.filePath = convertedPath
+          if (meta.resolution) item.resolution = meta.resolution
+          if (meta.aspectRatio) item.aspectRatio = meta.aspectRatio
+          if (!item.tags.includes('NLE Ready')) item.tags.push('NLE Ready')
+          vaultUpdated = true
+        }
+      }
+      if (vaultUpdated) saveVault(vault)
+
+      // Update History
+      const history = loadHistory()
+      let historyUpdated = false
+      for (const item of history) {
+        if (item.outputPath === target || item.outputPath === convertedPath) {
+          item.outputPath = convertedPath
+          if (meta.resolution) item.resolution = meta.resolution
+          if (meta.aspectRatio) item.aspectRatio = meta.aspectRatio
+          item.editorReady = true
+          historyUpdated = true
+        }
+      }
+      if (historyUpdated) saveHistory(history)
+
+      for (const win of BrowserWindow.getAllWindows()) {
+        if (!win.isDestroyed()) {
+          win.webContents.send('library:updated')
+        }
+      }
+
+      return { success: true, filePath: convertedPath }
+    } catch (err: any) {
+      console.error('[IPC] Failed to convert to NLE Ready:', err)
+      return { success: false, error: err.message || 'Conversion failed' }
     }
   })
 

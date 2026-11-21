@@ -7,7 +7,7 @@ import { getAppIconPath } from './binaries'
 import { loadSettings, getCategoryDownloadDir } from './settings'
 import { addHistoryEntry } from './history'
 import { addVaultItem } from './vault'
-import { probeVideoMetadata, ensureLocalThumbnail } from './ffmpeg-studio'
+import { probeVideoMetadata, ensureLocalThumbnail, inspectMediaStreams, transcodeToNleReady } from './ffmpeg-studio'
 import { DownloadJob, DownloadProgress, FileDownloadItem, VideoQuality, AspectRatio } from '../shared/types'
 
 interface ActivePopup {
@@ -24,7 +24,7 @@ const activePopups = new Map<string, ActivePopup>()
  */
 async function recordDownloadPopupCompletion(job: DownloadJob, prog?: DownloadProgress): Promise<void> {
   try {
-    const finalPath = prog?.outputPath || job.outputPath
+    let finalPath = prog?.outputPath || job.outputPath
     if (!finalPath || !existsSync(finalPath)) return
 
     const ext = extname(finalPath).toLowerCase()
@@ -34,6 +34,23 @@ async function recordDownloadPopupCompletion(job: DownloadJob, prog?: DownloadPr
 
     const mode = isAudio ? 'audio' : isArchive ? 'archive' : isVideo ? 'video' : 'file'
     const vaultType = isAudio ? 'audio' : isArchive ? 'archive' : isVideo ? 'video' : 'file'
+
+    let isNleCertified = false
+    if (isVideo) {
+      try {
+        const streamInfo = await inspectMediaStreams(finalPath)
+        if (streamInfo.needsTranscode) {
+          console.log(`[DownloadPopup] Video requires NLE conversion (codec: ${streamInfo.videoCodec}, audio: ${streamInfo.audioCodec}). Transcoding for Premiere...`)
+          finalPath = await transcodeToNleReady(finalPath, 'h264', { lockFps: 30 })
+          job.outputPath = finalPath
+          isNleCertified = true
+        } else if (streamInfo.isNleReady) {
+          isNleCertified = true
+        }
+      } catch (err) {
+        console.warn('[DownloadPopup] Stream inspection error:', err)
+      }
+    }
 
     let detectedAspect: AspectRatio = '16:9'
     let detectedRes = job.format || job.quality || 'Auto'
@@ -63,6 +80,7 @@ async function recordDownloadPopupCompletion(job: DownloadJob, prog?: DownloadPr
     const platformLabel = isFromInstagram ? 'Instagram' : 'Browser Extension'
 
     const defaultTags: string[] = ['Extension', mode.toUpperCase()]
+    if (isNleCertified) defaultTags.push('NLE Ready')
     if (isVideo && detectedAspect) {
       defaultTags.push(detectedAspect)
       if (detectedAspect === '9:16') defaultTags.push('Vertical')
@@ -88,6 +106,7 @@ async function recordDownloadPopupCompletion(job: DownloadJob, prog?: DownloadPr
       duration: detectedDur,
       durationFormatted: detectedDur > 0 ? `${Math.floor(detectedDur / 60)}:${Math.floor(detectedDur % 60).toString().padStart(2, '0')}` : '',
       outputPath: finalPath,
+      editorReady: isNleCertified,
       fileSize: prog?.totalSize || job.totalSize || '',
       timestamp: Date.now()
     })

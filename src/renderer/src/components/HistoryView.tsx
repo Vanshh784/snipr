@@ -16,7 +16,8 @@ import {
   Clock,
   Check,
   Sparkles,
-  ArrowRight
+  ArrowRight,
+  Clapperboard
 } from 'lucide-react'
 import { DownloadHistoryItem, VaultItem } from '../types'
 import { getAspectRatioBadgeClasses, getAspectRatioPillClasses } from '../../../shared/aspectRatio'
@@ -166,6 +167,34 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
       console.error('Failed to save to vault:', err)
     } finally {
       setSavingId(null)
+    }
+  }
+
+  const [convertingId, setConvertingId] = useState<string | null>(null)
+
+  const handleMakeNleReady = async (item: DownloadHistoryItem, e: React.MouseEvent) => {
+    e.stopPropagation()
+    if (!item.outputPath) return
+    setConvertingId(item.id)
+    try {
+      const res = await window.api.makeNleReady(item.outputPath)
+      if (res.success && res.filePath) {
+        setHistoryItems((prev) =>
+          prev.map((i) =>
+            i.id === item.id
+              ? {
+                  ...i,
+                  outputPath: res.filePath!,
+                  editorReady: true
+                }
+              : i
+          )
+        )
+      }
+    } catch (err) {
+      console.error('Failed to convert to NLE Ready:', err)
+    } finally {
+      setConvertingId(null)
     }
   }
 
@@ -522,6 +551,20 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                     >
                       <RotateCcw className="w-3 h-3" />
                       <span className="hidden md:inline">Re-Grab</span>
+                    </button>
+                  )}
+
+                  {/* 1-Click Convert to NLE Ready */}
+                  {item.mode === 'video' && item.outputPath && !item.editorReady && (
+                    <button
+                      type="button"
+                      onClick={(e) => handleMakeNleReady(item, e)}
+                      disabled={convertingId === item.id}
+                      title="Convert to NLE Ready (Premiere / AE H.264 CFR)"
+                      className="flex items-center gap-1 px-2 py-1.5 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 text-amber-900 border border-amber-600/30 dark:bg-cyan-500/10 dark:hover:bg-cyan-500/20 dark:text-cyan-300 dark:border-cyan-500/30 text-xs transition-colors"
+                    >
+                      <Clapperboard className={`w-3 h-3 ${convertingId === item.id ? 'animate-spin' : ''}`} />
+                      <span className="hidden md:inline">{convertingId === item.id ? 'Converting...' : 'Make NLE'}</span>
                     </button>
                   )}
 

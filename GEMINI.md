@@ -143,6 +143,7 @@ Defined in `src/main/bridge.ts`:
 | `media:cancelDownload` | `invoke` | `itemId: string` | `boolean` |
 | `media:getStreamUrl` | `invoke` | `url: string` | `string` |
 | `media:saveSelectedStyleframes`| `invoke` | `frames: any[], destinationFolder: string, title?: string, saveToVault?: boolean` | `string[]` |
+| `media:makeNleReady` | `invoke` | `filePath: string` | `{ success: boolean, outputPath?: string, error?: string }` |
 | `transcript:fetch` | `invoke` | `url: string, videoTitle?: string, cookiesBrowser?: BrowserCookieType` | `TranscriptResult` |
 | `transcript:save` | `invoke` | `{ defaultFilename, text, title?, sourceUrl? }` | `string \| null` |
 | `transcript:quickSave` | `invoke` | `{ filename, text, title?, sourceUrl? }` | `string` |
