@@ -1,0 +1,93 @@
+appId: com.snipr.desktop
+productName: Snipr
+directories:
+  output: dist
+  buildResources: resources
+files:
+  - out/**/*
+  - package.json
+protocols:
+  - name: Snipr Protocol
+    schemes:
+      - snipr
+  - name: Magnet Protocol
+    schemes:
+      - magnet
+extraResources:
+  - from: resources/icon.png
+    to: icon.png
+  - from: resources/tray.png
+    to: tray.png
+  - from: resources/icon.ico
+    to: icon.ico
+  - from: extension
+    to: extension
+    filter:
+      - '**/*'
+win:
+  icon: resources/icon.ico
+  extraResources:
+    - from: resources/bin/win32
+      to: bin/win32
+      filter:
+        - '**/*'
+    - from: resources/bin
+      to: bin
+      filter:
+        - '*.exe'
+  target:
+    - target: nsis
+      arch:
+        - x64
+  artifactName: ${productName}-Setup-${version}.${ext}
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  deleteAppDataOnUninstall: false
+  installerIcon: resources/icon.ico
+  uninstallerIcon: resources/icon.ico
+  installerHeaderIcon: resources/icon.ico
+  createDesktopShortcut: always
+mac:
+  category: public.app-category.video
+  icon: resources/icon.png
+  darkModeSupport: true
+  hardenedRuntime: false
+  gatekeeperAssess: false
+  extendInfo:
+    CFBundleURLTypes:
+      - CFBundleURLName: Snipr Protocol
+        CFBundleURLSchemes:
+          - snipr
+      - CFBundleURLName: Magnet Protocol
+        CFBundleURLSchemes:
+          - magnet
+  extraResources:
+    - from: resources/bin/darwin
+      to: bin/darwin
+      filter:
+        - '**/*'
+    - from: resources/bin/darwin
+      to: bin
+      filter:
+        - '**/*'
+  target:
+    - target: zip
+      arch:
+        - x64
+        - arm64
+    - target: dmg
+      arch:
+        - x64
+        - arm64
+  artifactName: ${productName}-${version}-mac-${arch}.${ext}
+dmg:
+  title: ${productName} ${version}
+  contents:
+    - x: 130
+      y: 220
+    - x: 410
+      y: 220
+      type: link
+      path: /Applications

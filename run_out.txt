@@ -1,0 +1,8 @@
+
+[Binaries] yt-dlp path: C:\id4-windows\dist\win-unpacked\resources\bin\yt-dlp.exe exists: true
+[Binaries] ffmpeg path: C:\id4-windows\dist\win-unpacked\resources\bin\ffmpeg.exe exists: true
+[Binaries] aria2c path: C:\id4-windows\dist\win-unpacked\resources\bin\aria2c.exe exists: true
+[Aria2] Spawning aria2c daemon on port: 6800
+[Shortcut] Registered global Quick-Grab shortcut: CommandOrControl+Alt+D
+[Auto-Repair] Initiating startup scan for History and Vault items...
+[Bridge] Local companion bridge listening on http://127.0.0.1:48291

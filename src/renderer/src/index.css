@@ -1,0 +1,210 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 40 28% 97%; /* #FAF8F4 warm paper canvas */
+    --foreground: 24 10% 10%; /* #1C1917 fountain-pen charcoal */
+    --card: 40 40% 99%; /* #FFFDF9 crisp cotton-paper white */
+    --card-foreground: 24 10% 10%;
+    --popover: 40 40% 99%;
+    --popover-foreground: 24 10% 10%;
+    --primary: 18 89% 40%; /* #C2410C warm terracotta */
+    --primary-foreground: 40 28% 97%;
+    --secondary: 40 20% 92%; /* #EFECE4 pressed paper */
+    --secondary-foreground: 24 6% 32%; /* #57534E slate ink */
+    --muted: 40 20% 92%;
+    --muted-foreground: 36 9% 51%; /* #8C857B pencil gray */
+    --accent: 38 92% 50%; /* #D97706 highlighter amber */
+    --accent-foreground: 24 10% 10%;
+    --border: 38 25% 86%; /* #E5DFD3 warm hairline border */
+    --input: 40 20% 92%;
+    --ring: 18 89% 40%;
+  }
+
+  .dark {
+    --background: 232 24% 4%;
+    --foreground: 210 20% 98%;
+    --card: 230 20% 8%;
+    --card-foreground: 210 20% 98%;
+    --popover: 230 20% 8%;
+    --popover-foreground: 210 20% 98%;
+    --primary: 217 91% 60%;
+    --primary-foreground: 222 47% 11%;
+    --secondary: 230 18% 13%;
+    --secondary-foreground: 210 20% 98%;
+    --muted: 230 18% 13%;
+    --muted-foreground: 218 11% 65%;
+    --accent: 230 18% 13%;
+    --accent-foreground: 210 20% 98%;
+    --border: 230 16% 16%;
+    --input: 230 16% 16%;
+    --ring: 217 91% 60%;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    user-select: none;
+  }
+}
+
+/* 100% Keyboard-First High-Contrast Focus Visible Rings */
+html:not(.dark) :focus-visible {
+  outline: 2px solid #C2410C !important;
+  outline-offset: 2px !important;
+  box-shadow: 0 0 0 4px rgba(194, 65, 12, 0.22) !important;
+}
+
+html.dark :focus-visible {
+  outline: 2px solid #38bdf8 !important;
+  outline-offset: 2px !important;
+  box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.25) !important;
+}
+
+/* Custom frameless window drag handling */
+.titlebar-drag {
+  -webkit-app-region: drag;
+}
+
+.titlebar-no-drag {
+  -webkit-app-region: no-drag;
+}
+
+/* Subtle modern scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+html:not(.dark) ::-webkit-scrollbar-thumb {
+  background: #D8D1C4;
+  border-radius: 9999px;
+}
+
+html:not(.dark) ::-webkit-scrollbar-thumb:hover {
+  background: #BFB7A6;
+}
+
+html.dark ::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.12);
+  border-radius: 9999px;
+}
+
+html.dark ::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.25);
+}
+
+/* Paper card & Glass effect utilities */
+.paper-card {
+  background: #FFFDF9;
+  border: 1px solid #E5DFD3;
+  box-shadow: 0 1px 3px rgba(28, 25, 23, 0.06), 0 6px 16px rgba(28, 25, 23, 0.04);
+}
+
+.dark .paper-card {
+  background: rgba(15, 17, 26, 0.72);
+  backdrop-filter: blur(28px);
+  -webkit-backdrop-filter: blur(28px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.4);
+}
+
+.glass-card {
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border: 1px solid #E5DFD3;
+  box-shadow: 0 1px 3px rgba(28, 25, 23, 0.06), 0 8px 24px rgba(28, 25, 23, 0.04);
+}
+
+.dark .glass-card {
+  background: rgba(15, 17, 26, 0.72);
+  backdrop-filter: blur(28px);
+  -webkit-backdrop-filter: blur(28px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.4);
+}
+
+/* Glow effects */
+.glow-cyan {
+  box-shadow: 0 0 35px -5px rgba(6, 182, 212, 0.35);
+}
+
+.glow-blue {
+  box-shadow: 0 0 35px -5px rgba(59, 130, 246, 0.35);
+}
+
+.glow-purple {
+  box-shadow: 0 0 35px -5px rgba(168, 85, 247, 0.35);
+}
+
+.glow-emerald {
+  box-shadow: 0 0 35px -5px rgba(16, 185, 129, 0.35);
+}
+
+/* Audio wave animation */
+@keyframes soundwave {
+  0%, 100% { height: 4px; }
+  50% { height: 18px; }
+}
+
+.animate-wave-1 {
+  animation: soundwave 1.1s ease-in-out infinite;
+}
+.animate-wave-2 {
+  animation: soundwave 0.8s ease-in-out infinite 0.2s;
+}
+.animate-wave-3 {
+  animation: soundwave 1.3s ease-in-out infinite 0.4s;
+}
+.animate-wave-4 {
+  animation: soundwave 0.9s ease-in-out infinite 0.1s;
+}
+
+/* Accessibility: Windows prefers-reduced-motion */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Accessibility: Windows High Contrast / Forced Colors */
+@media (forced-colors: active) {
+  button,
+  input,
+  [role="slider"],
+  .glass-card {
+    border: 2px solid CanvasText !important;
+  }
+  :focus-visible {
+    outline: 3px solid Highlight !important;
+    outline-offset: 3px !important;
+  }
+}
+
+/* Screen reader only utility */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}

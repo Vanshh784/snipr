@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Snipr</title>
+    <script>
+      (function() {
+        try {
+          const stored = localStorage.getItem('snipr_theme');
+          const isDark = stored ? stored === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
+          if (isDark) {
+            document.documentElement.classList.add('dark');
+            document.documentElement.classList.remove('light');
+          } else {
+            document.documentElement.classList.add('light');
+            document.documentElement.classList.remove('dark');
+          }
+        } catch (e) {}
+      })();
+    </script>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='128' fill='%2307080f'/%3E%3Cpath d='M168 184 C168 140 206 108 260 108 C324 108 368 144 368 196 C368 226 348 250 316 266 L248 298 C222 310 208 322 208 340 L152 340 C152 300 180 270 222 250 L290 218 C308 210 316 200 316 190 C316 168 292 152 258 152 C224 152 206 170 206 190 Z' fill='%2322d3ee'/%3E%3Cpath d='M344 328 C344 372 306 404 252 404 C188 404 144 368 144 316 C144 286 164 262 196 246 L264 214 C290 202 304 190 304 172 L360 172 C360 212 332 242 290 262 L222 294 C204 302 196 312 196 322 C196 344 220 360 254 360 C288 360 306 342 306 322 Z' fill='%23818cf8'/%3E%3Ccircle cx='256' cy='256' r='14' fill='%23ffffff'/%3E%3C/svg%3E" />
+    <style>
+      /* High-performance system font stack matching Inter/Segoe UI */
+      body {
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      }
+    </style>
+  </head>
+  <body class="bg-[#FAF8F4] dark:bg-[#07080c] text-[#1C1917] dark:text-slate-100 antialiased select-none overflow-hidden font-sans">
+    <div id="root"></div>
+    <script type="module" src="./src/main.tsx"></script>
+  </body>
+</html>

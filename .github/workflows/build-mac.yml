@@ -1,0 +1,43 @@
+name: Build macOS DMG & Windows Packages
+
+on:
+  push:
+    branches: [ main, master ]
+    tags: [ 'v*' ]
+  workflow_dispatch:
+
+jobs:
+  build-mac:
+    name: Build macOS DMG & ZIP
+    runs-on: macos-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+
+      - name: Install Dependencies
+        run: npm ci
+
+      - name: Download Engine Binaries
+        run: npm run download-binaries
+
+      - name: Build Icons
+        run: npm run build-icons
+
+      - name: Build macOS Application & DMG
+        run: |
+          npm run build
+          npm run dist:mac
+
+      - name: Upload macOS Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: snipr-macos
+          path: |
+            dist/*.dmg
+            dist/*.zip
